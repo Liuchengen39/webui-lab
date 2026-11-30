@@ -1,5 +1,6 @@
 import json
 import time
+from pathlib import Path
 from selenium import webdriver
 from selenium.webdriver.chrome.service import Service
 from selenium.webdriver.common.by import By
@@ -8,6 +9,7 @@ from selenium.webdriver.support import expected_conditions as EC
 from webdriver_manager.chrome import ChromeDriverManager
 from bs4 import BeautifulSoup  
 
+DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 base_url = "https://ccweb6.ncnu.edu.tw/student/current_semester_opened_listlist.php?cmd=search&t=current_semester_opened_list&z_courseid=%3D&x_courseid=&z_cname=LIKE&x_cname=&z_deptid=%3D&x_deptid=99&z_division=LIKE&x_division=B&z_grade=%3D&x_grade=&z_teachers=LIKE&x_teachers=&start="  
 
 service = Service(ChromeDriverManager().install())
@@ -91,7 +93,8 @@ finally:
 
     driver.quit()  
 
-with open("general_courses.json", "w", encoding="utf-8") as f:
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+with open(DATA_DIR / "general_courses.json", "w", encoding="utf-8") as f:
     json.dump(all_courses, f, ensure_ascii=False, indent=2)  
 
-print(f"\n爬取完成！總共輸出 {total_count} 筆【通識課程】到 general_courses.json")
+print(f"\n爬取完成！總共輸出 {total_count} 筆【通識課程】到 {DATA_DIR / 'general_courses.json'}")

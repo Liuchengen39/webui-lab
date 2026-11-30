@@ -19,20 +19,18 @@ if (scheduleTable) {
 
   function parseCourseMeetings(time, periodCount) {
     const meetings = [];
-    for (const [, day, periodCodes] of String(time).matchAll(/([1-5])([a-k]+)/gi)) {
-      const periods = [...new Set(
-        [...periodCodes.toLowerCase()].map((code) => code.charCodeAt(0) - 97),
-      )].filter((period) => period < periodCount).sort((a, b) => a - b);
+    for (const { day, periods: parsedPeriods } of window.courseTime.parseSlots(time)) {
+      const periods = parsedPeriods.filter((period) => period < periodCount);
       let run = [];
       periods.forEach((period) => {
         if (run.length && period !== run[run.length - 1] + 1) {
-          meetings.push({ day: Number(day), periods: run });
+          meetings.push({ day, periods: run });
           run = [];
         }
         run.push(period);
       });
       if (run.length) {
-        meetings.push({ day: Number(day), periods: run });
+        meetings.push({ day, periods: run });
       }
     }
     return meetings;
@@ -77,6 +75,51 @@ if (scheduleTable) {
     });
   }
 
+  function parseStoredSelection(storedSelection) {
+    const selectedCourses = storedSelection ? JSON.parse(storedSelection) : [];
+    if (!Array.isArray(selectedCourses) || !selectedCourses.every((course) => (
+      course && typeof course.id === "string" && typeof course.name === "string"
+      && typeof course.time === "string"
+    ))) {
+      throw new Error("暫存的選課資料格式錯誤");
+    }
+    return selectedCourses;
+  }
+
+  function findScheduleConflicts(selectedMeetings, staticCardsBySlot) {
+    const selectedBySlot = new Map();
+    selectedMeetings.forEach(({ course, meetings }) => {
+      meetings.forEach(({ day, periods }) => {
+        periods.forEach((period) => {
+          const slot = `${day}-${period}`;
+          if (!selectedBySlot.has(slot)) selectedBySlot.set(slot, new Set());
+          selectedBySlot.get(slot).add(course.id);
+        });
+      });
+    });
+
+    const conflictingMeetings = new Set();
+    const staticConflictSlots = new Set();
+    selectedMeetings.forEach((selectedMeeting) => {
+      const { course, meetings } = selectedMeeting;
+      let isConflicting = false;
+      meetings.forEach(({ day, periods }) => {
+        periods.forEach((period) => {
+          const slot = `${day}-${period}`;
+          if (staticCardsBySlot.has(slot)) {
+            isConflicting = true;
+            staticConflictSlots.add(slot);
+          }
+          if (selectedBySlot.get(slot).size > 1) {
+            isConflicting = true;
+          }
+        });
+      });
+      if (isConflicting) conflictingMeetings.add(selectedMeeting);
+    });
+    return { conflictingMeetings, staticConflictSlots };
+  }
+
   function renderSelectedTimetable() {
     clearDefaultSchedule();
     scheduleTable.querySelectorAll(".schedule-selected-course").forEach((card) => card.remove());
@@ -87,17 +130,10 @@ if (scheduleTable) {
     Promise.resolve()
       .then(() => sessionStorage.getItem(storageKey))
       .then((storedSelection) => {
-        const selectedCourses = storedSelection ? JSON.parse(storedSelection) : [];
-        if (!Array.isArray(selectedCourses) || !selectedCourses.every((course) => (
-          course && typeof course.id === "string" && typeof course.name === "string"
-          && typeof course.time === "string"
-        ))) {
-          throw new Error("暫存的選課資料格式錯誤");
-        }
+        const selectedCourses = parseStoredSelection(storedSelection);
         const tbody = scheduleTable.tBodies[0];
         const grid = buildScheduleGrid(tbody);
         const staticCardsBySlot = new Map();
-        const selectedBySlot = new Map();
         const selectedMeetings = selectedCourses.map((course, index) => ({
           course,
           meetings: parseCourseMeetings(course.time, grid.length),
@@ -113,28 +149,17 @@ if (scheduleTable) {
           });
         });
 
-        selectedMeetings.forEach(({ course, meetings }) => {
-          meetings.forEach(({ day, periods }) => {
-            periods.forEach((period) => {
-              const slot = `${day}-${period}`;
-              if (!selectedBySlot.has(slot)) selectedBySlot.set(slot, new Set());
-              selectedBySlot.get(slot).add(course.id);
-            });
-          });
+        const { conflictingMeetings, staticConflictSlots } = findScheduleConflicts(
+          selectedMeetings,
+          staticCardsBySlot,
+        );
+        staticConflictSlots.forEach((slot) => {
+          staticCardsBySlot.get(slot).forEach((card) => card.classList.add("is-conflict"));
         });
 
-        selectedMeetings.forEach(({ course, meetings, color }) => {
-          const isConflict = meetings.some(({ day, periods }) => periods.some((period) => {
-            const slot = `${day}-${period}`;
-            return staticCardsBySlot.has(slot) || selectedBySlot.get(slot).size > 1;
-          }));
-          if (isConflict) {
-            meetings.forEach(({ day, periods }) => {
-              periods.forEach((period) => {
-                (staticCardsBySlot.get(`${day}-${period}`) || []).forEach((card) => card.classList.add("is-conflict"));
-              });
-            });
-          }
+        selectedMeetings.forEach((selectedMeeting) => {
+          const { course, meetings, color } = selectedMeeting;
+          const isConflict = conflictingMeetings.has(selectedMeeting);
           meetings.forEach(({ day, periods }) => {
             const cell = grid[periods[0]]?.[day];
             if (!cell) return;

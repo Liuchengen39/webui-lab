@@ -161,15 +161,10 @@ if (dashboard) {
   };
 
   // 把上課時間字串展開成「星期-節次」集合
-  // 以節次字母的 charCode 當節次值,只需要能比較相等,不需轉成節次數字
-  const courseTimeSlots = (course) => {
-    const slots = new Set();
-    for (const [, day, periodCodes] of String(course.time).matchAll(/([1-5])([a-k]+)/gi)) {
-      [...new Set([...periodCodes.toLowerCase()].map((code) => code.charCodeAt(0)))]
-        .forEach((period) => slots.add(`${day}-${period}`));
-    }
-    return slots;
-  };
+  const courseTimeSlots = (course) => new Set(
+    window.courseTime.parseSlots(course.time)
+      .flatMap(({ day, periods }) => periods.map((period) => `${day}-${period}`)),
+  );
 
   // 兩門課只要有任一個時段重疊就算衝堂
   const coursesConflict = (first, second) => {
@@ -236,13 +231,7 @@ if (dashboard) {
       if (!response.ok) {
         throw new Error(result.detail || `雲端讀取失敗（HTTP ${response.status}）`);
       }
-      // 驗證伺服器回傳的格式,避免髒資料進入畫面
-      if (!Array.isArray(result.courses) || !result.courses.every((course) => (
-        course && typeof course.id === "string" && typeof course.name === "string"
-        && typeof course.credits === "number" && typeof course.time === "string"
-      ))) {
-        throw new Error("伺服器的選課資料格式錯誤");
-      }
+      validateUserCoursesResult(result);
 
       // 登入狀態在等待期間變了(登出 / 換帳號),這份結果已過期,丟棄
       if (revision !== authRevision || !authenticatedUser) return;
@@ -254,30 +243,7 @@ if (dashboard) {
         return;
       }
       selectedIds.clear();
-      let selectionNeedsSync = false;
-      // 把雲端課程對齊到目前的課程目錄(以目錄的分類資訊為準)
-      const canonicalSelection = result.courses.map((course) => {
-        const catalogCourse = data.courses.find((existing) => existing.id === course.id);
-        // 目錄找不到(例如手動新增的課程):原樣補進目錄
-        if (!catalogCourse) {
-          data.courses.push(course);
-          return course;
-        }
-        // 雲端存的分類與目前目錄不一致,標記要回寫修正
-        if (
-          course.category !== catalogCourse.category
-          || course.group !== catalogCourse.group
-          || (course.domain ?? null) !== (catalogCourse.domain ?? null)
-        ) {
-          selectionNeedsSync = true;
-        }
-        return {
-          ...course,
-          category: catalogCourse.category,
-          group: catalogCourse.group,
-          domain: catalogCourse.domain,
-        };
-      });
+      const { courses: canonicalSelection, needsSync: selectionNeedsSync } = normalizeCloudCourses(result.courses);
       canonicalSelection.forEach((course) => {
         selectedIds.add(course.id);
       });
@@ -297,6 +263,40 @@ if (dashboard) {
     }
   }
 
+  function validateUserCoursesResult(result) {
+    if (!Array.isArray(result.courses) || !result.courses.every((course) => (
+      course && typeof course.id === "string" && typeof course.name === "string"
+      && typeof course.credits === "number" && typeof course.time === "string"
+    ))) {
+      throw new Error("伺服器的選課資料格式錯誤");
+    }
+  }
+
+  function normalizeCloudCourses(courses) {
+    let needsSync = false;
+    const canonicalCourses = courses.map((course) => {
+      const catalogCourse = data.courses.find((existing) => existing.id === course.id);
+      if (!catalogCourse) {
+        data.courses.push(course);
+        return course;
+      }
+      if (
+        course.category !== catalogCourse.category
+        || course.group !== catalogCourse.group
+        || (course.domain ?? null) !== (catalogCourse.domain ?? null)
+      ) {
+        needsSync = true;
+      }
+      return {
+        ...course,
+        category: catalogCourse.category,
+        group: catalogCourse.group,
+        domain: catalogCourse.domain,
+      };
+    });
+    return { courses: canonicalCourses, needsSync };
+  }
+
   // 選課有變動時呼叫
   const persistSelectedCourses = () => {
     selectionRevision += 1;
@@ -309,17 +309,12 @@ if (dashboard) {
     if (userCoursesEnabled) saveUserCourses(selectedCourses());
   };
 
-  // 學分進度區:總進度、各項要求、類別進度、通識領域、自由學分
-  function renderProgress() {
+  function renderOverallProgress() {
     const plannedCredits = selectedCourses().reduce((sum, course) => sum + course.credits, 0);
     const currentCredits = data.credits.earned + plannedCredits;
     const percent = percentage(currentCredits, data.credits.required);
-    // 先清空
     elements.progressRows.replaceChildren();
-    elements.categoryProgress.replaceChildren();
-    elements.domainCards.replaceChildren();
 
-    // 總進度
     elements.creditTotal.textContent = `已修學分 ${currentCredits} / ${data.credits.required}`;
     elements.totalProgress.setAttribute("aria-valuemin", "0");
     elements.totalProgress.setAttribute("aria-valuemax", String(data.credits.required));
@@ -341,8 +336,10 @@ if (dashboard) {
       row.append(make("span", "progress-row-percent", `${percentage(earned, requirement.required)}%`));
       elements.progressRows.append(row);
     });
+  }
 
-    // 類別進度條(系必修 / 專業選修 / 校共同必修等)
+  function renderCategoryProgress() {
+    elements.categoryProgress.replaceChildren();
     data.categories.forEach((category) => {
       // 「系必修」在課程資料中的 category 是「專業必修」,需特別對應
       const planned = category.name === "系必修"
@@ -365,8 +362,10 @@ if (dashboard) {
       line.append(labels, track);
       elements.categoryProgress.append(line);
     });
+  }
 
-    // 通識領域
+  function renderDomainProgress() {
+    elements.domainCards.replaceChildren();
     const generalEducation = data.creditRequirements.find((requirement) => requirement.name === "通識領域課程");
     const generalEducationEarned = generalEducation.earned + plannedCreditsFor((course) => course.category === "通識");
     elements.domainCreditTotal.textContent = `${generalEducationEarned} / ${generalEducation.required} 學分`;
@@ -394,12 +393,20 @@ if (dashboard) {
       elements.domainCards.append(chip);
     });
     elements.domainNotice.textContent = data.notices.domains;
+  }
 
-    // 自由學分:體育與特色運動算在這裡
+  function renderFreeCredits() {
     const freeCreditsEarned = data.freeCredits.earned + plannedCreditsFor((course) => ["體育", "特色運動"].includes(creditCategory(course)));
     elements.freeCreditLabel.textContent = `${percentage(freeCreditsEarned, data.freeCredits.required)}%`;
     elements.freeCreditBar.style.background = "#6585a7";
     updateProgress(elements.freeCreditBar, freeCreditsEarned, data.freeCredits.required);
+  }
+
+  function renderProgress() {
+    renderOverallProgress();
+    renderCategoryProgress();
+    renderDomainProgress();
+    renderFreeCredits();
   }
 
   // 已選課程清單
@@ -438,30 +445,53 @@ if (dashboard) {
     });
   }
 
+  function getGradeFilterOptions(activeCategory) {
+    if (activeCategory === "資工系必選修") {
+      return [1, 2, 3].map((grade) => [String(grade), gradeLabel(grade)]);
+    }
+    if (activeCategory === "校共同必修") {
+      return [1, 2].map((grade) => [String(grade), gradeLabel(grade)]);
+    }
+    if (activeCategory === "體育") {
+      return [["feature", "特色運動"], ["required", "校共同必修"]];
+    }
+    if (activeCategory === "通識") {
+      // value 為 1~5,對應上課時間字串開頭的星期數字
+      return weekdays.map((weekday, index) => [String(index + 1), weekday]);
+    }
+
+    return [
+      ["all", "全部年級"],
+      ...[...new Set(data.courses.map((course) => course.grade))]
+        .sort((a, b) => a - b)
+        .map((grade) => [String(grade), gradeLabel(grade)]),
+    ];
+  }
+
+  function matchesCourseFilter(course, activeCategory, filterValue) {
+    if (activeCategory === "資工系必選修" || activeCategory === "校共同必修") {
+      return String(course.grade) === filterValue;
+    }
+    if (activeCategory === "體育") {
+      // 以課名是否以「體育」開頭區分:是 → 校共同必修體育,否 → 特色運動
+      const isFeatureSport = course.name.startsWith("體育");
+      return filterValue === "feature" ? isFeatureSport : !isFeatureSport;
+    }
+    if (activeCategory === "通識") {
+      // 用上課時間開頭的星期數字比對
+      return String(course.time).match(/^([1-7])/)?.[1] === filterValue;
+    }
+    return filterValue === "all" || String(course.grade) === filterValue;
+  }
+
   // 下拉選單的內容與標籤會隨 tab 改變
   function renderFilterOptions() {
-    let options; // 每項為 [value, 顯示文字]
-    if (activeCategory === "資工系必選修") {
-      elements.gradeFilterLabel.textContent = "年級篩選";
-      options = [1, 2, 3].map((grade) => [String(grade), gradeLabel(grade)]);
-    } else if (activeCategory === "校共同必修") {
-      elements.gradeFilterLabel.textContent = "年級篩選";
-      options = [1, 2].map((grade) => [String(grade), gradeLabel(grade)]);
-    } else if (activeCategory === "體育") {
-      elements.gradeFilterLabel.textContent = "體育類別篩選";
-      options = [["feature", "特色運動"], ["required", "校共同必修"]];
-    } else if (activeCategory === "通識") {
-      elements.gradeFilterLabel.textContent = "星期篩選";
-      // value 為 1~5,對應上課時間字串開頭的星期數字
-      options = weekdays.map((weekday, index) => [String(index + 1), weekday]);
-    } else {
-      // 其他分類:列出資料中實際出現的年級
-      elements.gradeFilterLabel.textContent = "年級篩選";
-      options = [["all", "全部年級"]];
-      [...new Set(data.courses.map((course) => course.grade))]
-        .sort((a, b) => a - b)
-        .forEach((grade) => options.push([String(grade), gradeLabel(grade)]));
-    }
+    const filterLabels = {
+      體育: "體育類別篩選",
+      通識: "星期篩選",
+    };
+    elements.gradeFilterLabel.textContent = filterLabels[activeCategory] || "年級篩選";
+    const options = getGradeFilterOptions(activeCategory);
 
     // 重建選項後 盡量保留使用者原本選的值
     const previousValue = elements.gradeFilter.value;
@@ -475,34 +505,51 @@ if (dashboard) {
       : options[0][0];
   }
 
-  // 課程表格:先依 tab、下拉篩選、搜尋字串過濾,再分頁,最後畫出當頁的列
-  function renderCourses() {
+  function filterCourses() {
     const search = elements.courseSearch.value.trim().toLocaleLowerCase();
     const filterValue = elements.gradeFilter.value;
     const activeGroup = categoryGroups.find((group) => group.label === activeCategory);
-    const courses = data.courses.filter((course) => {
+    return data.courses.filter((course) => {
       const matchesCategory = activeGroup !== undefined && courseGroup(course) === activeGroup.label;
-      // 下拉篩選的意義隨 tab 不同
-      let matchesFilter;
-      if (activeCategory === "資工系必選修") {
-        matchesFilter = String(course.grade) === filterValue;
-      } else if (activeCategory === "校共同必修") {
-        matchesFilter = String(course.grade) === filterValue;
-      } else if (activeCategory === "體育") {
-        // 以課名是否以「體育」開頭區分:是 → 校共同必修體育,否 → 特色運動
-        const isFeatureSport = course.name.startsWith("體育");
-        matchesFilter = filterValue === "feature" ? isFeatureSport : !isFeatureSport;
-      } else if (activeCategory === "通識") {
-        // 用上課時間開頭的星期數字比對
-        matchesFilter = String(course.time).match(/^([1-7])/)?.[1] === filterValue;
-      } else {
-        matchesFilter = filterValue === "all" || String(course.grade) === filterValue;
-      }
+      const matchesFilter = matchesCourseFilter(course, activeCategory, filterValue);
       // 搜尋範圍:課名 + 教師
       const matchesSearch = `${course.name} ${course.teacher}`.toLocaleLowerCase().includes(search);
       return matchesCategory && matchesFilter && matchesSearch;
     });
+  }
 
+  function renderCourseRow(course) {
+    const row = make("tr");
+    row.append(make("td", "", course.name));
+    const type = make("td");
+    const typeClass = `type-pill tone-${courseTypeTone(course)}`;
+    type.append(make("span", typeClass, course.domain ? `${course.category}・${course.domain}` : course.category));
+    row.append(type, make("td", "", String(course.credits)), make("td", "", course.time), make("td", "", course.teacher), make("td", "", course.location));
+
+    // 狀態:已選 / 衝堂(與已選課程時段重疊)/ 未選
+    const status = make("td");
+    const isSelected = selectedIds.has(course.id);
+    const hasConflict = !isSelected && selectedCourses().some((selected) => coursesConflict(course, selected));
+    status.append(make(
+      "span",
+      `status-pill${isSelected ? " is-added" : hasConflict ? " is-conflict" : ""}`,
+      isSelected ? "已選" : hasConflict ? "衝堂" : "未選",
+    ));
+    row.append(status);
+
+    // 操作按鈕:用 data 屬性帶 id,由 courseRows 上的事件委派處理
+    const action = make("td");
+    const button = make("button", `add-course${isSelected ? " is-selected" : ""}`, isSelected ? "退選" : "加入");
+    button.type = "button";
+    button.dataset.addCourse = course.id;
+    action.append(button);
+    row.append(action);
+    return row;
+  }
+
+  // 課程表格:先篩選、分頁,再畫出當頁的列
+  function renderCourses() {
+    const courses = filterCourses();
     // 分頁:篩選後頁數可能變少,要把 currentPage 夾回有效範圍
     const pageCount = Math.ceil(courses.length / pageSize);
     currentPage = Math.min(currentPage, Math.max(pageCount, 1));
@@ -518,33 +565,14 @@ if (dashboard) {
 
     // 畫出當頁每一列
     visibleCourses.forEach((course) => {
-      const row = make("tr");
-      row.append(make("td", "", course.name));
-      const type = make("td");
-      const typeClass = `type-pill tone-${courseTypeTone(course)}`;
-      type.append(make("span", typeClass, course.domain ? `${course.category}・${course.domain}` : course.category));
-      row.append(type, make("td", "", String(course.credits)), make("td", "", course.time), make("td", "", course.teacher), make("td", "", course.location));
-
-      // 狀態:已選 / 衝堂(與已選課程時段重疊)/ 未選
-      const status = make("td");
-      const isSelected = selectedIds.has(course.id);
-      const hasConflict = !isSelected && selectedCourses().some((selected) => coursesConflict(course, selected));
-      status.append(make(
-        "span",
-        `status-pill${isSelected ? " is-added" : hasConflict ? " is-conflict" : ""}`,
-        isSelected ? "已選" : hasConflict ? "衝堂" : "未選",
-      ));
-      row.append(status);
-
-      // 操作按鈕:用 data 屬性帶 id,由 courseRows 上的事件委派處理
-      const action = make("td");
-      const button = make("button", `add-course${isSelected ? " is-selected" : ""}`, isSelected ? "退選" : "加入");
-      button.type = "button";
-      button.dataset.addCourse = course.id;
-      action.append(button);
-      row.append(action);
-      elements.courseRows.append(row);
+      elements.courseRows.append(renderCourseRow(course));
     });
+  }
+
+  function renderSelectionState() {
+    renderProgress();
+    renderSelected();
+    renderCourses();
   }
 
   // 全部重繪的入口
@@ -638,9 +666,7 @@ if (dashboard) {
     window.showAppToast(`${wasSelected ? "已退選" : "已加入"}「${changedCourse.name}」`);
     persistSelectedCourses();
     // 局部重繪:選課只影響進度、已選清單與表格狀態
-    renderProgress();
-    renderSelected();
-    renderCourses();
+    renderSelectionState();
   });
 
   // 從已選清單移除課程
@@ -651,9 +677,7 @@ if (dashboard) {
     selectedIds.delete(button.dataset.removeCourse);
     window.showAppToast(`已移除「${removedCourse.name}」`);
     persistSelectedCourses();
-    renderProgress();
-    renderSelected();
-    renderCourses();
+    renderSelectionState();
   });
 
   // 篩選、搜尋、換頁:只需重繪表格;篩選與搜尋變動時都回到第 1 頁
@@ -730,9 +754,7 @@ if (dashboard) {
     closeCourseDialog(true);
     window.showAppToast(`已新增並加入「${name}」`);
     renderFilters();
-    renderProgress();
-    renderSelected();
-    renderCourses();
+    renderSelectionState();
   });
 
 

@@ -12,6 +12,7 @@ from typing import List, Optional
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request as FastAPIRequest, Response
+from fastapi.responses import FileResponse
 from google.auth.exceptions import GoogleAuthError, TransportError
 from google.auth.transport.requests import Request as GoogleRequest
 from google.oauth2 import id_token
@@ -21,10 +22,10 @@ from fastapi.staticfiles import StaticFiles
 
 app = FastAPI()
 
-CLIENT = Path(__file__).resolve().parent / "client"            # 前端資源根目錄
-DATA = CLIENT / "data"                                         # 課程資料夾
-USER_DATA_DIR = Path(__file__).resolve().parent / "user_data"  # 每位使用者的資料
-USER_DATA_DB = Path(__file__).resolve().parent / "user_data.sqlite3"  
+PROJECT_ROOT = Path(__file__).resolve().parent
+DATA = PROJECT_ROOT / "data"                                   # 課程資料夾
+USER_DATA_DIR = PROJECT_ROOT / "user_data"                     # 每位使用者的資料
+USER_DATA_DB = PROJECT_ROOT / "user_data.sqlite3"
 
 GOOGLE_CLIENT_ID = "609296002726-6qpc89smhfisnc7i2r81lr9r4jtc80fp.apps.googleusercontent.com"
 AUTH_SESSION_COOKIE = "s115321012_app_session"   # 存放 session token 的 cookie
@@ -316,7 +317,7 @@ def save_user_courses(payload: SelectedCoursesPayload, request: FastAPIRequest):
 # 課程資料載入與分類
 # ===========================================================================
 def _read_course_json(filename):
-    """讀取 client/data 下的一個課程 JSON，並確認格式是「由 dict 組成的 list」。"""
+    """讀取 data 下的一個課程 JSON，並確認格式是「由 dict 組成的 list」。"""
     path = DATA / filename
     try:
         # utf-8-sig 可處理檔案開頭帶有 BOM 的情況
@@ -358,6 +359,74 @@ def _course_sources():
     }
 
 
+def _extract_course_fields(source, row, generated_class_codes):
+    """依資料來源欄位格式取出標準化課程欄位。"""
+    if source in ("common", "physical"):
+        return {
+            "course_code": str(row.get("課號", "")).strip(),
+            "name": str(row.get("中文課名", "")).strip(),
+            "class_code": str(row.get("班別", "")).strip(),
+            "grade_eligibility": str(row.get("系統可選年級", "")).strip(),
+            "time_slot": str(row.get("時間", "")).strip(),
+            "teacher": str(row.get("開課教師", "")).strip(),
+            "location": str(row.get("地點", "")).strip(),
+        }
+
+    course_code = str(row.get("course_id", "")).strip()
+    class_index = generated_class_codes.get(course_code, 0)
+    class_code = str(class_index)
+    if course_code:
+        # 同課號第幾次出現就當作第幾班（0, 1, 2...）
+        generated_class_codes[course_code] = class_index + 1
+    return {
+        "course_code": course_code,
+        "name": str(row.get("course_name", "")).strip(),
+        "class_code": class_code,
+        "grade_eligibility": str(row.get("grade", "")).strip(),
+        "time_slot": str(row.get("time_slot", "")).strip(),
+        "teacher": str(row.get("teacher", "")).strip(),
+        "location": str(row.get("location", "")).strip(),
+    }
+
+
+def _classify_course(source, course_code, name, time_slot, general_metadata):
+    """依資料來源、課名與通識補充資料決定課程分類及學分。"""
+    is_cs_required = "資工" in name
+    domain = None
+    if source == "cs":
+        # 在選修清單且課名不含「資工」→ 專業選修，否則專業必修
+        category = "專業選修" if course_code in _CS_ELECTIVE_CODES and not is_cs_required else "專業必修"
+        group = "資工系必選修"
+        # 學分 = 時間欄位中英文字母（節次代碼）的數量
+        credits = len(re.findall(r"[A-Za-z]", time_slot))
+    elif source == "common":
+        category = "校共同必修"
+        group = "校共同必修"
+        credits = len(re.findall(r"[A-Za-z]", time_slot))
+    elif source == "physical":
+        # 「體育」開頭的課視為特色運動（0 學分），其餘體育課 1 學分
+        category = "特色運動" if name.startswith("體育") else "體育"
+        group = "體育"
+        credits = 0 if category == "特色運動" else 1
+    else:
+        # 通識：課名含「資工」的算專業必修，其餘為通識
+        category = "專業必修" if is_cs_required else "通識"
+        group = "通識"
+        domain_name = general_metadata.get("domain", "")
+        # 以領域代碼首字母對應到 人文/社會/自然/特色
+        domain = _GENERAL_DOMAIN_AREAS.get(domain_name[:1])
+        # 有明確學分就用，否則退回用節數計算
+        credits = float(general_metadata["credits"]) if general_metadata.get("credits") else len(
+            re.findall(r"[A-Za-z]", time_slot)
+        )
+    return {
+        "category": category,
+        "group": group,
+        "domain": domain,
+        "credits": credits,
+    }
+
+
 def _load_local_courses():
     """把各來源的課程轉成統一格式、分類並寫入快取。"""
     global _course_cache, _course_cache_expires_at
@@ -375,74 +444,33 @@ def _load_local_courses():
 
     for source, records in sources_by_group:
         for row in records:
-            # 不同來源的欄位名稱不同：common/physical 用中文欄位，其餘用英文欄位
-            if source in ("common", "physical"):
-                course_code = str(row.get("課號", "")).strip()
-                name = str(row.get("中文課名", "")).strip()
-                class_code = str(row.get("班別", "")).strip()
-                grade_eligibility = str(row.get("系統可選年級", "")).strip()
-                time_slot = str(row.get("時間", "")).strip()
-                teacher = str(row.get("開課教師", "")).strip()
-                location = str(row.get("地點", "")).strip()
-            else:
-                course_code = str(row.get("course_id", "")).strip()
-                name = str(row.get("course_name", "")).strip()
-                grade_eligibility = str(row.get("grade", "")).strip()
-                time_slot = str(row.get("time_slot", "")).strip()
-                teacher = str(row.get("teacher", "")).strip()
-                location = str(row.get("location", "")).strip()
-                if course_code:
-                    # 同課號第幾次出現就當作第幾班（0, 1, 2...）
-                    class_index = generated_class_codes.get(course_code, 0)
-                    class_code = str(class_index)
-                    generated_class_codes[course_code] = class_index + 1
-
+            fields = _extract_course_fields(source, row, generated_class_codes)
+            course_code = fields["course_code"]
+            name = fields["name"]
             if not course_code or not name:
                 raise HTTPException(status_code=500, detail=f"本地課程資料 {source} 包含缺少課號或課名的資料列")
 
-            # 從「系統可選年級」抽出第一個數字當作年級，抓不到則為 0
+            grade_eligibility = fields["grade_eligibility"]
             grade_match = re.search(r"\d+", grade_eligibility)
-            is_cs_required = "資工" in name  # 課名含「資工」視為資工系必修
-            domain = None
-            if source == "cs":
-                # 在選修清單且課名不含「資工」→ 專業選修，否則專業必修
-                category = "專業選修" if course_code in _CS_ELECTIVE_CODES and not is_cs_required else "專業必修"
-                group = "資工系必選修"
-                # 學分 = 時間欄位中英文字母（節次代碼）的數量
-                credits = len(re.findall(r"[A-Za-z]", time_slot))
-            elif source == "common":
-                category = "校共同必修"
-                group = "校共同必修"
-                credits = len(re.findall(r"[A-Za-z]", time_slot))
-            elif source == "physical":
-                # 「體育」開頭的課視為特色運動（0 學分），其餘體育課 1 學分
-                category = "特色運動" if name.startswith("體育") else "體育"
-                group = "體育"
-                credits = 0 if category == "特色運動" else 1
-            else:
-                # 通識：課名含「資工」的算專業必修，其餘為通識
-                category = "專業必修" if is_cs_required else "通識"
-                group = "通識"
-                general_metadata = sources["general_metadata"].get(course_code, {})
-                domain_name = general_metadata.get("domain", "")
-                # 以領域代碼首字母對應到 人文/社會/自然/特色
-                domain = _GENERAL_DOMAIN_AREAS.get(domain_name[:1])
-                # 有明確學分就用，否則退回用節數計算
-                credits = float(general_metadata["credits"]) if general_metadata.get("credits") else len(
-                    re.findall(r"[A-Za-z]", time_slot)
-                )
-
+            general_metadata = sources["general_metadata"].get(course_code, {})
+            classification = _classify_course(
+                source,
+                course_code,
+                name,
+                fields["time_slot"],
+                general_metadata,
+            )
             courses.append({
-                "id": f"{course_code}-{class_code}",  # 唯一識別：課號-班別
+                "id": f"{course_code}-{fields['class_code']}",  # 唯一識別：課號-班別
                 "courseCode": course_code,
                 "name": name,
-                "category": category,
-                "group": group,
-                "domain": domain,
-                "credits": credits,
-                "time": time_slot,
-                "teacher": teacher,
-                "location": location,
+                "category": classification["category"],
+                "group": classification["group"],
+                "domain": classification["domain"],
+                "credits": classification["credits"],
+                "time": fields["time_slot"],
+                "teacher": fields["teacher"],
+                "location": fields["location"],
                 "grade": int(grade_match.group()) if grade_match else 0,
                 "gradeEligibility": grade_eligibility,
             })
@@ -502,7 +530,23 @@ def get_general_courses():
     return _courses_for_group("通識")
 
 
-app.mount("/css", StaticFiles(directory=CLIENT / "css"), name="css")
-app.mount("/js", StaticFiles(directory=CLIENT / "js"), name="js")
-app.mount("/data", StaticFiles(directory=CLIENT / "data"), name="data")
-app.mount("/", StaticFiles(directory=CLIENT / "html", html=True), name="html")
+@app.get("/", include_in_schema=False)
+@app.get("/index.html", include_in_schema=False)
+def get_index_page():
+    return FileResponse(PROJECT_ROOT / "html" / "index.html")
+
+
+@app.get("/settings.html", include_in_schema=False)
+def get_settings_page():
+    return FileResponse(PROJECT_ROOT / "html" / "settings.html")
+
+
+@app.get("/timetable.html", include_in_schema=False)
+def get_timetable_page():
+    return FileResponse(PROJECT_ROOT / "html" / "timetable.html")
+
+
+app.mount("/assets", StaticFiles(directory=PROJECT_ROOT / "assets"), name="assets")
+app.mount("/css", StaticFiles(directory=PROJECT_ROOT / "css"), name="css")
+app.mount("/js", StaticFiles(directory=PROJECT_ROOT / "js"), name="js")
+app.mount("/data", StaticFiles(directory=DATA), name="data")

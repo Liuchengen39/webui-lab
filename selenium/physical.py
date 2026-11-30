@@ -1,6 +1,7 @@
 import json
 import re
 import time
+from pathlib import Path
 from bs4 import BeautifulSoup
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
@@ -16,7 +17,8 @@ URL = (
 
 BASE_URL = "https://ccweb6.ncnu.edu.tw/student/current_semester_opened_listlist.php"
 
-OUT_JSON = "physical.json"
+DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+OUT_JSON = DATA_DIR / "physical.json"
 
 HEADLESS = True
 
@@ -152,6 +154,7 @@ def main():
 
     rows = [r for r in rows if keep(r[name_idx])]
 
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
     with open(OUT_JSON, "w", encoding="utf-8") as f:
         json.dump([dict(zip(headers, r)) for r in rows], f, ensure_ascii=False, indent=2)
 

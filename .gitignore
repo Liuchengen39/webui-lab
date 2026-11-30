@@ -13,6 +13,10 @@ build/
 .vscode/
 .DS_Store
 Thumbs.db
+__pycache__/
+*.py[cod]
+.venv/
+venv/
 
 # 日誌
 *.log
