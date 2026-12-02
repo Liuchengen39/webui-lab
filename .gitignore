@@ -22,5 +22,4 @@ venv/
 *.log
 npm-debug.log*
 user_data/
-user_data.sqlite3*
 logs/

@@ -729,13 +729,21 @@ if (dashboard) {
     const fields = new FormData(elements.courseForm);
     const name = String(fields.get("name")).trim();
     // 課名含「資工」一律視為專業必修
-    const category = name.includes("資工") ? "專業必修" : String(fields.get("category"));
+    const selectedCategory = String(fields.get("category"));
+    const generalDomain = {
+      "通識-人文": "人文",
+      "通識-社會": "社會",
+      "通識-自然": "自然",
+      "通識-特色": "特色",
+    }[selectedCategory];
+    const category = name.includes("資工") ? "專業必修" : generalDomain ? "通識" : selectedCategory;
     const grade = Number(fields.get("grade"));
     const course = {
       // manual- 前綴用來辨識手動課程,登出重置時會被移除
       id: `manual-${Date.now()}-${data.courses.length}`,
       name,
       category,
+      ...(generalDomain && !name.includes("資工") ? { domain: generalDomain } : {}),
       group: groupForCategory(category),
       credits: Number(fields.get("credits")),
       time: String(fields.get("time")).trim(),
