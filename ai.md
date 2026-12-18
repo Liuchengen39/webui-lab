@@ -308,7 +308,6 @@
 請 AI 協助整理 API 呼叫、共用頁面外框與選課 UI 更新流程。
 
 ## 2. 本週完成
-- [x] 建立指定 root navigation 區塊
 - [x] 驗證 loading、成功與失敗狀態
 
 ## 3. 我問你的問題
@@ -600,6 +599,6 @@
 **Fix:** 確認頁面顯示可讀錯誤提示；正式環境仍需避免回傳底層例外細節。
 
 ## 5. Security Check
-- [x] 靜態檢查未發現寬鬆 CORS、前端私密憑證或 console/debugger
-- [x] 記錄 HTTPS Cookie、記憶體 Session、錯誤細節及預設 API docs 的風險
-- [x] 確認正式 HTTPS Cookie、Mixed Content、公開 URL 與完整 Git 歷史
+- [x] 程式碼層級檢查 CORS、前端 Secret、Console / Debug、登入與資料存取
+- [x] 確認無 Critical 問題；記錄 HTTPS、記憶體 Session、錯誤細節與 API 文件等部署風險
+- [x] 已檢查完整 Git 歷史，未發現 Client Secret（僅有公開的 Client ID）

@@ -233,7 +233,6 @@ Box model 決定元素實際佔用尺寸；`box-sizing: border-box` 讓指定寬
 串起事件、API、JSON 與畫面更新，並確認資料載入的成功和失敗狀態。
 
 ## 2. 本週完成
-- [x] 新增指定的 root navigation 區塊
 - [x] 確認 loading、成功與失敗狀態
 
 ## 3. 問 AI 的三個重要問題
@@ -444,7 +443,7 @@ HTTPS 是 HTTP over TLS，保護傳輸中的機密性與完整性並驗證伺服
 ## 6. Security Check
 - [x] 程式碼層級檢查 CORS、前端 Secret、Console / Debug、登入與資料存取
 - [x] 確認無 Critical 問題；記錄 HTTPS、記憶體 Session、錯誤細節與 API 文件等部署風險
-- [x] 確認正式 HTTPS Cookie、Mixed Content、公開 URL 與完整 Git 歷史
+- [x] 已檢查完整 Git 歷史，未發現 Client Secret（僅有公開的 Client ID）
 
 ## 7. Reflection（反思）
 **這週 AI 最有幫助的地方：** 把程式碼已確認事項與需在實際部署環境驗證的條件分開。  
