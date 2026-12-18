@@ -173,7 +173,7 @@ if (dashboard) {
   };
 
   // 統一把訊息顯示到頁面上的錯誤區
-  const showUserCoursesError = (message) => {
+  const showDashboardError = (message) => {
     elements.error.hidden = false;
     elements.error.textContent = message;
   };
@@ -214,7 +214,7 @@ if (dashboard) {
       .catch((error) => {
         // 只有「仍是同一次登入狀態」才顯示錯誤;舊請求的失敗不必打擾使用者
         if (revision === authRevision && authenticatedUser) {
-          showUserCoursesError(`雲端選課資料儲存失敗：${error.message}`);
+          showDashboardError(`雲端選課資料儲存失敗：${error.message}`);
         }
       });
   };
@@ -251,23 +251,23 @@ if (dashboard) {
       try {
         sessionStorage.setItem(selectedCourseStorageKey, JSON.stringify(canonicalSelection));
       } catch (error) {
-        showUserCoursesError(`已從雲端載入選課資料，但無法同步到此分頁：${error.message}`);
+        showDashboardError(`已從雲端載入選課資料，但無法同步到此分頁：${error.message}`);
       }
       if (selectionNeedsSync) saveUserCourses(canonicalSelection);
       render();
     } catch (error) {
       // 同樣只在仍是同一次登入狀態時才顯示錯誤
       if (revision === authRevision && authenticatedUser) {
-        showUserCoursesError(`雲端選課資料載入失敗：${error.message}`);
+        showDashboardError(`雲端選課資料載入失敗：${error.message}`);
       }
     }
   }
 
   function validateUserCoursesResult(result) {
-    if (!Array.isArray(result.courses) || !result.courses.every((course) => (
-      course && typeof course.id === "string" && typeof course.name === "string"
-      && typeof course.credits === "number" && typeof course.time === "string"
-    ))) {
+    if (
+      !window.courseData.isValidCourseSelection(result.courses)
+      || result.courses.some((course) => typeof course.credits !== "number")
+    ) {
       throw new Error("伺服器的選課資料格式錯誤");
     }
   }
@@ -303,8 +303,7 @@ if (dashboard) {
     try {
       sessionStorage.setItem(selectedCourseStorageKey, JSON.stringify(selectedCourses()));
     } catch (error) {
-      elements.error.hidden = false;
-      elements.error.textContent = `無法暫存選課資料：${error.message}`;
+      showDashboardError(`無法暫存選課資料：${error.message}`);
     }
     if (userCoursesEnabled) saveUserCourses(selectedCourses());
   };
@@ -445,7 +444,7 @@ if (dashboard) {
     });
   }
 
-  function getGradeFilterOptions(activeCategory) {
+  function getCourseFilterOptions(activeCategory) {
     if (activeCategory === "資工系必選修") {
       return [1, 2, 3].map((grade) => [String(grade), gradeLabel(grade)]);
     }
@@ -491,7 +490,7 @@ if (dashboard) {
       通識: "星期篩選",
     };
     elements.gradeFilterLabel.textContent = filterLabels[activeCategory] || "年級篩選";
-    const options = getGradeFilterOptions(activeCategory);
+    const options = getCourseFilterOptions(activeCategory);
 
     // 重建選項後 盡量保留使用者原本選的值
     const previousValue = elements.gradeFilter.value;
@@ -617,12 +616,12 @@ if (dashboard) {
       clearSelectionAfterLogout();
     }
     if (event.persisted) {
-      window.refreshGoogleAuthState().catch((error) => showUserCoursesError(error.message));
+      window.refreshGoogleAuthState().catch((error) => showDashboardError(error.message));
     }
   });
   // 切回此分頁時重新確認登入狀態(可能已在別的分頁登出)
   window.addEventListener("focus", () => {
-    window.refreshGoogleAuthState().catch((error) => showUserCoursesError(error.message));
+    window.refreshGoogleAuthState().catch((error) => showDashboardError(error.message));
   });
 
   // 切換分類 tab(事件委派:tab 每次 render 都會重建,所以監聽在容器上)
@@ -681,14 +680,12 @@ if (dashboard) {
   });
 
   // 篩選、搜尋、換頁:只需重繪表格;篩選與搜尋變動時都回到第 1 頁
-  elements.gradeFilter.addEventListener("change", () => {
+  const resetCoursePageAndRender = () => {
     currentPage = 1;
     renderCourses();
-  });
-  elements.courseSearch.addEventListener("input", () => {
-    currentPage = 1;
-    renderCourses();
-  });
+  };
+  elements.gradeFilter.addEventListener("change", resetCoursePageAndRender);
+  elements.courseSearch.addEventListener("input", resetCoursePageAndRender);
   elements.previousPage.addEventListener("click", () => {
     currentPage -= 1;
     renderCourses();
@@ -803,8 +800,7 @@ if (dashboard) {
     })
     .catch((error) => {
       // 統一錯誤出口:涵蓋網路失敗、HTTP 錯誤、JSON 解析失敗、render 例外
-      elements.error.hidden = false;
-      elements.error.textContent = `${error.message}，請確認學分進度設定與課程 API 是否可正常存取。`;
+      showDashboardError(`${error.message}，請確認學分進度設定與課程 API 是否可正常存取。`);
       dashboard.setAttribute("aria-busy", "false");
     });
 }

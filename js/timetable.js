@@ -75,15 +75,16 @@ if (scheduleTable) {
     });
   }
 
-  function parseStoredSelection(storedSelection) {
-    const selectedCourses = storedSelection ? JSON.parse(storedSelection) : [];
-    if (!Array.isArray(selectedCourses) || !selectedCourses.every((course) => (
-      course && typeof course.id === "string" && typeof course.name === "string"
-      && typeof course.time === "string"
-    ))) {
-      throw new Error("暫存的選課資料格式錯誤");
+  function validateSelectedCourses(selectedCourses, errorMessage) {
+    if (!window.courseData.isValidCourseSelection(selectedCourses)) {
+      throw new Error(errorMessage);
     }
     return selectedCourses;
+  }
+
+  function parseStoredSelection(storedSelection) {
+    const selectedCourses = storedSelection ? JSON.parse(storedSelection) : [];
+    return validateSelectedCourses(selectedCourses, "暫存的選課資料格式錯誤");
   }
 
   function findScheduleConflicts(selectedMeetings, staticCardsBySlot) {
@@ -120,6 +121,49 @@ if (scheduleTable) {
     return { conflictingMeetings, staticConflictSlots };
   }
 
+  function indexStaticCourseCards(grid) {
+    const staticCardsBySlot = new Map();
+    grid.forEach((row, period) => {
+      row.forEach((cell, day) => {
+        if (!cell) return;
+        const staticCards = [...cell.querySelectorAll(".schedule-course-card")];
+        if (staticCards.length) staticCardsBySlot.set(`${day}-${period}`, staticCards);
+      });
+    });
+    return staticCardsBySlot;
+  }
+
+  function renderSelectedMeetings(grid, selectedMeetings, staticCardsBySlot) {
+    const { conflictingMeetings, staticConflictSlots } = findScheduleConflicts(
+      selectedMeetings,
+      staticCardsBySlot,
+    );
+    staticConflictSlots.forEach((slot) => {
+      staticCardsBySlot.get(slot).forEach((card) => card.classList.add("is-conflict"));
+    });
+
+    selectedMeetings.forEach((selectedMeeting) => {
+      const { course, meetings, color } = selectedMeeting;
+      const isConflict = conflictingMeetings.has(selectedMeeting);
+      meetings.forEach(({ day, periods }) => {
+        const cell = grid[periods[0]]?.[day];
+        if (!cell) return;
+        addCourseCard(cell, course, isConflict, color);
+        if (!isConflict && periods.length > 1) {
+          cell.rowSpan = periods.length;
+          periods.slice(1).forEach((period) => grid[period]?.[day]?.remove());
+        }
+      });
+    });
+  }
+
+  function renderScheduleMessage(selectedCourses) {
+    scheduleMessage.classList.remove("load-error");
+    scheduleMessage.textContent = selectedCourses.length
+      ? `已選 ${selectedCourses.length} 門課程；紅色標示代表與課表既有課程或其他已選課程衝堂。`
+      : "加入課程後會顯示在此課表；紅色標示代表衝堂。";
+  }
+
   function renderSelectedTimetable() {
     clearDefaultSchedule();
     scheduleTable.querySelectorAll(".schedule-selected-course").forEach((card) => card.remove());
@@ -133,72 +177,73 @@ if (scheduleTable) {
         const selectedCourses = parseStoredSelection(storedSelection);
         const tbody = scheduleTable.tBodies[0];
         const grid = buildScheduleGrid(tbody);
-        const staticCardsBySlot = new Map();
         const selectedMeetings = selectedCourses.map((course, index) => ({
           course,
           meetings: parseCourseMeetings(course.time, grid.length),
           color: PALETTE[index % PALETTE.length],
         }));
-
-        grid.forEach((row, period) => {
-          row.forEach((cell, day) => {
-            if (!cell) return;
-            const slot = `${day}-${period}`;
-            const staticCards = [...cell.querySelectorAll(".schedule-course-card")];
-            if (staticCards.length) staticCardsBySlot.set(slot, staticCards);
-          });
-        });
-
-        const { conflictingMeetings, staticConflictSlots } = findScheduleConflicts(
+        const staticCardsBySlot = indexStaticCourseCards(grid);
+        renderSelectedMeetings(
+          grid,
           selectedMeetings,
           staticCardsBySlot,
         );
-        staticConflictSlots.forEach((slot) => {
-          staticCardsBySlot.get(slot).forEach((card) => card.classList.add("is-conflict"));
-        });
-
-        selectedMeetings.forEach((selectedMeeting) => {
-          const { course, meetings, color } = selectedMeeting;
-          const isConflict = conflictingMeetings.has(selectedMeeting);
-          meetings.forEach(({ day, periods }) => {
-            const cell = grid[periods[0]]?.[day];
-            if (!cell) return;
-            addCourseCard(cell, course, isConflict, color);
-            if (!isConflict && periods.length > 1) {
-              cell.rowSpan = periods.length;
-              periods.slice(1).forEach((period) => grid[period]?.[day]?.remove());
-            }
-          });
-        });
-
-        scheduleMessage.classList.remove("load-error");
-        scheduleMessage.textContent = selectedCourses.length
-          ? `已選 ${selectedCourses.length} 門課程；紅色標示代表與課表既有課程或其他已選課程衝堂。`
-          : "加入課程後會顯示在此課表；紅色標示代表衝堂。";
+        renderScheduleMessage(selectedCourses);
       })
       .catch((error) => {
-        scheduleMessage.classList.add("load-error");
-        scheduleMessage.textContent = `${error.message}，請確認課程暫存資料。`;
+        showScheduleError(`${error.message}，請確認課程暫存資料。`);
       });
   }
 
-  renderSelectedTimetable();
-  let wasAuthenticated = false;
-  window.addEventListener("google-auth-state-change", (event) => {
-    const isAuthenticated = Boolean(event.detail);
-    if (wasAuthenticated && !isAuthenticated) {
-      sessionStorage.removeItem(storageKey);
+  function showScheduleError(message) {
+    scheduleMessage.classList.add("load-error");
+    scheduleMessage.textContent = message;
+  }
+
+  let authenticatedUserId = null;
+  let authRevision = 0;
+
+  async function loadAuthenticatedCourses(revision) {
+    try {
+      const response = await fetch("api/user/courses", { credentials: "same-origin" });
+      if (revision !== authRevision) return;
+      if (response.status === 401 && !authenticatedUserId) return;
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.detail || `雲端選課資料讀取失敗（HTTP ${response.status}）`);
+      }
+      const courses = validateSelectedCourses(result?.courses, "伺服器的選課資料格式錯誤");
+      sessionStorage.setItem(storageKey, JSON.stringify(courses));
+      renderSelectedTimetable();
+    } catch (error) {
+      if (revision !== authRevision) return;
+      showScheduleError(`雲端選課資料載入失敗：${error.message}`);
     }
-    wasAuthenticated = isAuthenticated;
+  }
+
+  renderSelectedTimetable();
+  window.addEventListener("google-auth-state-change", (event) => {
+    const userId = typeof event.detail?.id === "string" ? event.detail.id : null;
+    if (userId !== authenticatedUserId) {
+      authenticatedUserId = userId;
+      authRevision += 1;
+      sessionStorage.removeItem(storageKey);
+      if (userId) {
+        loadAuthenticatedCourses(authRevision);
+      } else {
+        renderSelectedTimetable();
+      }
+      return;
+    }
     renderSelectedTimetable();
   });
+  loadAuthenticatedCourses(authRevision);
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) renderSelectedTimetable();
   });
   window.addEventListener("focus", () => {
     window.refreshGoogleAuthState().catch((error) => {
-      scheduleMessage.classList.add("load-error");
-      scheduleMessage.textContent = error.message;
+      showScheduleError(error.message);
     });
   });
 }

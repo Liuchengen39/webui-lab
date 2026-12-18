@@ -348,6 +348,11 @@ def _extract_course_fields(source, row, generated_class_codes):
     }
 
 
+def _credits_from_time_slot(time_slot):
+    """依時間欄位中的節次英文字母數量計算學分。"""
+    return len(re.findall(r"[A-Za-z]", time_slot))
+
+
 def _classify_course(source, course_code, name, time_slot, general_metadata):
     """依資料來源、課名與通識補充資料決定課程分類及學分。"""
     is_cs_required = "資工" in name   # 課名含「資工」視為資工系必修
@@ -357,11 +362,11 @@ def _classify_course(source, course_code, name, time_slot, general_metadata):
         category = "專業選修" if course_code in _CS_ELECTIVE_CODES and not is_cs_required else "專業必修"
         group = "資工系必選修"
         # 學分 = 時間欄位中英文字母（節次代碼）的數量
-        credits = len(re.findall(r"[A-Za-z]", time_slot))
+        credits = _credits_from_time_slot(time_slot)
     elif source == "common":
         category = "校共同必修"
         group = "校共同必修"
-        credits = len(re.findall(r"[A-Za-z]", time_slot))
+        credits = _credits_from_time_slot(time_slot)
     elif source == "physical":
         # 「體育」開頭的課視為特色運動（0 學分），其餘體育課 1 學分
         category = "特色運動" if name.startswith("體育") else "體育"
@@ -375,14 +380,52 @@ def _classify_course(source, course_code, name, time_slot, general_metadata):
         # 以領域代碼首字母對應到 人文/社會/自然/特色
         domain = _GENERAL_DOMAIN_AREAS.get(domain_name[:1])
         # 有明確學分就用，否則退回用節數計算
-        credits = float(general_metadata["credits"]) if general_metadata.get("credits") else len(
-            re.findall(r"[A-Za-z]", time_slot)
+        credits = float(general_metadata["credits"]) if general_metadata.get("credits") else _credits_from_time_slot(
+            time_slot
         )
     return {
         "category": category,
         "group": group,
         "domain": domain,
         "credits": credits,
+    }
+
+
+def _build_course_record(source, row, generated_class_codes, general_metadata_by_code):
+    """將單筆來源資料驗證並轉成前端使用的課程格式。"""
+    fields = _extract_course_fields(source, row, generated_class_codes)
+    course_code = fields["course_code"]
+    name = fields["name"]
+    # 課號或課名缺失代表資料有誤，直接回報錯誤
+    if not course_code or not name:
+        raise HTTPException(status_code=500, detail=f"本地課程資料 {source} 包含缺少課號或課名的資料列")
+
+    # 從「系統可選年級」文字中抓出第一個數字當年級（抓不到則為 0）
+    grade_eligibility = fields["grade_eligibility"]
+    grade_match = re.search(r"\d+", grade_eligibility)
+    # 只有通識課會在此查到補充資訊，其他來源取得空 dict
+    general_metadata = general_metadata_by_code.get(course_code, {})
+    classification = _classify_course(
+        source,
+        course_code,
+        name,
+        fields["time_slot"],
+        general_metadata,
+    )
+    # 組成前端使用的統一課程格式
+    return {
+        "id": f"{course_code}-{fields['class_code']}",  # 唯一識別：課號-班別
+        "courseCode": course_code,
+        "name": name,
+        "category": classification["category"],
+        "group": classification["group"],
+        "domain": classification["domain"],
+        "credits": classification["credits"],
+        "time": fields["time_slot"],
+        "teacher": fields["teacher"],
+        "location": fields["location"],
+        "grade": int(grade_match.group()) if grade_match else 0,
+        "gradeEligibility": grade_eligibility,
     }
 
 
@@ -403,40 +446,14 @@ def _load_local_courses():
 
     for source, records in sources_by_group:
         for row in records:
-            fields = _extract_course_fields(source, row, generated_class_codes)
-            course_code = fields["course_code"]
-            name = fields["name"]
-            # 課號或課名缺失代表資料有誤，直接回報錯誤
-            if not course_code or not name:
-                raise HTTPException(status_code=500, detail=f"本地課程資料 {source} 包含缺少課號或課名的資料列")
-
-            # 從「系統可選年級」文字中抓出第一個數字當年級（抓不到則為 0）
-            grade_eligibility = fields["grade_eligibility"]
-            grade_match = re.search(r"\d+", grade_eligibility)
-            # 只有通識課會在此查到補充資訊，其他來源取得空 dict
-            general_metadata = sources["general_metadata"].get(course_code, {})
-            classification = _classify_course(
-                source,
-                course_code,
-                name,
-                fields["time_slot"],
-                general_metadata,
+            courses.append(
+                _build_course_record(
+                    source,
+                    row,
+                    generated_class_codes,
+                    sources["general_metadata"],
+                )
             )
-            # 組成前端使用的統一課程格式
-            courses.append({
-                "id": f"{course_code}-{fields['class_code']}",  # 唯一識別：課號-班別
-                "courseCode": course_code,
-                "name": name,
-                "category": classification["category"],
-                "group": classification["group"],
-                "domain": classification["domain"],
-                "credits": classification["credits"],
-                "time": fields["time_slot"],
-                "teacher": fields["teacher"],
-                "location": fields["location"],
-                "grade": int(grade_match.group()) if grade_match else 0,
-                "gradeEligibility": grade_eligibility,
-            })
 
     if not courses:
         raise HTTPException(status_code=500, detail="本地課程資料沒有可用的課程")
@@ -472,39 +489,32 @@ def _courses_for_group(group):
 # 4支課程 API
 @app.get("/api/courses/cs")
 def get_cs_courses():
-    """資工系必選修課程。"""
     return _courses_for_group("資工系必選修")
 
 @app.get("/api/courses/physical")
 def get_physical_courses():
-    """體育課程。"""
     return _courses_for_group("體育")
 
 @app.get("/api/courses/common")
 def get_common_courses():
-    """校共同必修課程。"""
     return _courses_for_group("校共同必修")
 
 @app.get("/api/courses/general")
 def get_general_courses():
-    """通識課程。"""
     return _courses_for_group("通識")
 
 # 呼叫html include_in_schema=False：不顯示在自動產生的 API 文件中
 @app.get("/", include_in_schema=False)
 @app.get("/index.html", include_in_schema=False)
 def get_index_page():
-    """首頁（綜合總覽）。"""
     return FileResponse(PROJECT_ROOT / "html" / "index.html")
 
 @app.get("/timetable.html", include_in_schema=False)
 def get_timetable_page():
-    """視覺化課表頁。"""
     return FileResponse(PROJECT_ROOT / "html" / "timetable.html")
 
 @app.get("/settings.html", include_in_schema=False)
 def get_settings_page():
-    """系統設定頁。"""
     return FileResponse(PROJECT_ROOT / "html" / "settings.html")
 
 # 掛靜態檔案

@@ -17,3 +17,10 @@
   display: block;
   pointer-events: auto;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .main-content {
+    transition: none;
+  }
+}
