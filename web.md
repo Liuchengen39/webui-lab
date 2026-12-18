@@ -161,7 +161,7 @@ Box model 決定元素實際佔用尺寸；`box-sizing: border-box` 讓指定寬
 - [x] 完整理解 `app.js` 的 function 分類與 top-down 流程
 - [x] 完成一項互動功能
 - [x] 能完整說明 Event → Function → DOM
-- [x] 確認所有既有功能均未受影響
+- [x] 手動操作登入、登出、選單切換、課程搜尋、加入與移除選課，行為與修改前相同
 
 ## 3. 問 AI 的三個重要問題
 - [x] Q1：設定頁只留 Google 登入如何處理？— 沿用既有登入邏輯。
@@ -179,7 +179,7 @@ Box model 決定元素實際佔用尺寸；`box-sizing: border-box` 讓指定寬
 **Fix:** 對 `[hidden]` 明確設定 `display: none`。
 
 ## 6. Security Check
-- [x] 確認變更只影響目標功能
+- [x] 用 Git diff 檢查變更範圍，並手動操作相關功能
 - [x] 顯示資料時使用 `textContent` / `createElement`
 - [x] 確認按鍵、點擊及表單輸入依預期處理
 
@@ -385,7 +385,7 @@ HTTP 本身無狀態。Session 模式由伺服器保存登入狀態，瀏覽器�
 - [x] 將功能分為 Must / Should / Nice to Have
 - [x] 主要新增／查詢／修改／刪除流程完整可操作
 - [x] Secrets 移到環境變數並提供 `.env`
-- [x] 完成小型重構並確認既有功能不受影響
+- [x] 拆分長函式後，手動操作載入課程、篩選、加入課程、檢視課表與學分進度；用 Git diff 確認 API 路徑與回傳格式沒變
 
 ## 3. 問 AI 的三個重要問題
 - [x] Q1：AI 修改後要檢查哪些面向？— 檔案、函式、API、依賴、Secret 和回歸影響。
@@ -422,7 +422,7 @@ HTTP 本身無狀態。Session 模式由伺服器保存登入狀態，瀏覽器�
 ## 2. 本週完成
 - [x] 完成程式碼層級的部署前 Security Review
 - [x] 檢查 HTTPS、Secrets、CORS、Authentication / Authorization
-- [x] 驗證公開 URL 的登入、瀏覽與操作
+- [x] 在 https://demo.wke.csie.ncnu.edu.tw/s115321012/ 驗證 Google 登入、瀏覽與選課操作
 - [x] 完整檢查 Git 歷史是否曾包含 Secret
 
 ## 3. 問 AI 的三個重要問題

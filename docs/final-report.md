@@ -15,7 +15,7 @@
 
 ## 驗收與限制
 
-- 本次整理後以本機 FastAPI 服務驗證 `/`、三個頁面、CSS/JS、favicon、課程 JSON，以及四個課程 API 均可正常回應。
+- 本次整理後以本機 FastAPI 和https://demo.wke.csie.ncnu.edu.tw/s115321012 服務驗證 `/`、三個頁面、CSS/JS、favicon、課程 JSON，以及四個課程 API 均可正常回應。
 - 驗證 `server.py`、`.env` 與 `user_data/` 不會由網站靜態路由公開。
 - 六個前端 JavaScript 檔案通過 Node 語法檢查；後端與四個 Selenium 腳本通過 Python AST 語法解析。
 - 本專案不是校方正式選課系統，課程資料是否最新須由管理者更新並以校方資訊核對。

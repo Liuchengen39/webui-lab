@@ -32,7 +32,7 @@
 **AI 建議摘要:** 解釋換行格式轉換，並建議用 `git config --global core.autocrlf true`。  
 **我原本不知道什麼:** 警告不一定代表 `git add` 失敗。  
 **我驗證的方法:** 檢查 `git status` 和 Git 設定。  
-**最後我採用 / 修改 / 拒絕了什麼:** 採用統一換行設定，不隨意關閉 Git 檢查。
+**最後我採用 / 修改 / 拒絕了什麼:** 採用 git config --global core.autocrlf true 統一本機的換行轉換，不隨意關閉 Git 檢查。
 
 ### Q3
 **Prompt:** 原生 HTML / CSS / JavaScript 專案如何分層？  
@@ -46,7 +46,7 @@
 **Error / symptom:** LF / CRLF 訊息。  
 **Root cause:** Git 與工作目錄可能採用不同換行格式。  
 **How I found it:** 依 AI 建議檢查 status 和設定。  
-**Fix:** 採用專案層級的換行規則。
+**Fix:** 在本機設定 core.autocrlf true，並用 git status 確認警告後檔案仍正常加入。(此設定只影響我的電腦；若多人協作，應改用 .gitattributes 讓規則跟著專案走。)
 
 ## 5. Security Check
 - [x] 請 AI 說明 `.env`、Token 和 Git 歷史風險
@@ -210,7 +210,7 @@
 - [x] 完整讀懂 `app.js` top-down 流程
 - [x] 完成一項互動功能
 - [x] 完整描述事件與 DOM 流程
-- [x] 完成全面回歸測試
+- [x] 修改後在 Chrome 手動操作主要互動，Console 沒有新增錯誤
 
 ## 3. 我問你的問題
 - [x] Q1：設定頁如何保留 Google 登入？— 優先重用現有函式。
@@ -246,9 +246,9 @@
 **Fix:** 加上明確的 `[hidden]` 規則。
 
 ## 5. Security Check
-- [x] 需要再確認修改範圍和回歸行為
 - [x] 檢查不受信任字串是否透過安全 DOM API 顯示
 - [x] 檢查事件輸入處理
+- [x] 用 Git diff 確認只改到目標檔案
 
 ---
 
@@ -512,7 +512,7 @@
 - [x] 討論 Must / Should / Nice to Have
 - [x] 完成完整新增／查詢／修改／刪除 User Flow
 - [x] 完成 Secret 管理
-- [x] 完成重構後的回歸測試
+- [x] 重構後手動走過「登入 → 選課 → 查看課表 → 登出」流程
 
 ## 3. 我問你的問題
 - [x] Q1：AI 改動要能回答哪些問題？— 變更檔案、API、依賴和 Secret。
@@ -562,7 +562,7 @@
 ## 2. 本週完成
 - [x] 以程式碼證據完成靜態 Security Review
 - [x] 檢查 HTTPS、Secrets、CORS、Auth、前端敏感資料和 Debug
-- [x] 使用正式公開 HTTPS URL 驗證登入、Cookie 和 User Flow
+- [x] 在正式 HTTPS 網址驗證登入和 User Flow（Cookie 屬性見 Q3）
 - [x] 檢查完整 Git 歷史是否曾有 Secret
 
 ## 3. 我問你的問題
@@ -582,14 +582,14 @@
 **AI 建議摘要:** 反向代理處理 TLS 時，需強制 HTTPS 並安全轉送原始 scheme；只信任實際代理。  
 **我原本不知道什麼:** 外部 HTTPS 到代理後，後端仍可能看到內部 HTTP。  
 **我驗證的方法:** 檢查後端 `set_cookie` 條件，並理解部署 proxy 的角色。  
-**最後我採用 / 修改 / 拒絕了什麼:** 記錄正式公開網址仍需部署後驗證。
+**最後我採用 / 修改 / 拒絕了什麼:** 已在正式 HTTPS 網址測試登入與操作；正式網址上 Cookie 的 Secure 屬性尚未確認。
 
 ### Q3
 **Prompt:** 依 DevTools 截圖判斷 Cookie 屬性。  
 **AI 建議摘要:** `HttpOnly` 已勾選、`SameSite=Lax`；本機 HTTP Cookie 的 `Secure` 未勾選符合目前程式條件。  
 **我原本不知道什麼:** 本機 HTTP 的 Cookie 結果不能證明正式 HTTPS 的結果。  
 **我驗證的方法:** 比對目前網址與 Cookie flags。  
-**最後我採用 / 修改 / 拒絕了什麼:** 公開部署後再以正式 HTTPS 網址驗證，並避免分享 Cookie 值。
+**最後我採用 / 修改 / 拒絕了什麼:** 本機 DevTools 確認 HttpOnly 已勾選、SameSite=Lax、Secure 未勾選（本機 HTTP 的預期結果）；正式 HTTPS 網址的 Cookie 屬性尚未逐項確認。
 
 ## 4. Debugging Record
 **Problem:** 確認錯誤時是否有前端提示。  
