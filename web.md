@@ -16,7 +16,7 @@
 
 ## 3. 問 AI 的三個重要問題
 - [x] Q1：為什麼要先建立 `.gitignore`？— 它主要過濾尚未追蹤的檔案，不能自動清除已進入 Git 歷史的資料。
-- [x] Q2：LF / CRLF 警告是錯誤嗎？— 通常是換行格式提醒，可用 `.gitattributes` 統一處理。
+- [x] Q2：LF / CRLF 警告是錯誤嗎？— 通常是換行格式提醒，輸入git config --global core.autocrlf true處理。
 - [x] Q3：如何規劃初始專案架構？— 依 HTML、CSS、JavaScript、資料與文件職責分層。
 
 ## 4. Web Concept of the Week
@@ -27,7 +27,7 @@ VS Code 是編輯器，Node.js 可在瀏覽器以外執行 JavaScript，Git 記�
 **Error / symptom:** Git 提醒下次操作時工作目錄換行可能轉換。  
 **Root cause:** Windows 與部分工具使用不同的換行格式。  
 **How I found it:** 查看警告類型、`git status` 與 `core.autocrlf` 設定。  
-**Fix:** 依紀錄加入 `.gitattributes` 統一文字檔換行。
+**Fix:** 檢查 Git 的換行設定，並使用 git config --global core.autocrlf true。
 
 ## 6. Security Check
 - [x] `.gitignore` 排除 `.env`、套件與快取目錄
@@ -37,7 +37,7 @@ VS Code 是編輯器，Node.js 可在瀏覽器以外執行 JavaScript，Git 記�
 ## 7. Reflection（反思）
 **這週 AI 最有幫助的地方：** 把 Git 暫存區、換行與忽略規則拆解成可理解的步驟。  
 **AI 哪裡講錯、講不清楚或讓我誤判：** 通用 `.gitignore` 可能混入不需要的規則，需要依專案精簡。  
-**如果下次自己做，我會：** 先建立精簡的 `.gitignore` 和 `.gitattributes`，再新增專案檔案；提交前檢查 `git status` 和 diff。
+**如果下次自己做，我會：** 先建立精簡的 `.gitignore`，再新增專案檔案；提交前檢查 `git status` 和 diff。
 
 ---
 
@@ -234,8 +234,6 @@ Box model 決定元素實際佔用尺寸；`box-sizing: border-box` 讓指定寬
 
 ## 2. 本週完成
 - [x] 新增指定的 root navigation 區塊
-- [x] 點擊後呼叫 `/api/root/co/{cid}`
-- [x] 讓 dashboard cards 共用 `/api/root` 資料
 - [x] 確認 loading、成功與失敗狀態
 
 ## 3. 問 AI 的三個重要問題
@@ -387,7 +385,7 @@ HTTP 本身無狀態。Session 模式由伺服器保存登入狀態，瀏覽器�
 ## 2. 本週完成
 - [x] 將功能分為 Must / Should / Nice to Have
 - [x] 主要新增／查詢／修改／刪除流程完整可操作
-- [x] Secrets 移到環境變數並提供 `.env.example`
+- [x] Secrets 移到環境變數並提供 `.env`
 - [x] 完成小型重構並確認既有功能不受影響
 
 ## 3. 問 AI 的三個重要問題

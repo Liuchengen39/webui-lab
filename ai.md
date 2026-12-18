@@ -29,7 +29,7 @@
 
 ### Q2
 **Prompt:** Windows 上 LF / CRLF 警告是什麼，如何處理？  
-**AI 建議摘要:** 解釋換行格式轉換，並建議以 `.gitattributes` 規範 Repository。  
+**AI 建議摘要:** 解釋換行格式轉換，並建議用 `git config --global core.autocrlf true`。  
 **我原本不知道什麼:** 警告不一定代表 `git add` 失敗。  
 **我驗證的方法:** 檢查 `git status` 和 Git 設定。  
 **最後我採用 / 修改 / 拒絕了什麼:** 採用統一換行設定，不隨意關閉 Git 檢查。
@@ -309,8 +309,6 @@
 
 ## 2. 本週完成
 - [x] 建立指定 root navigation 區塊
-- [x] 串接指定 `/api/root/co/{cid}` API
-- [x] 讓 dashboard cards 複用 `/api/root`
 - [x] 驗證 loading、成功與失敗狀態
 
 ## 3. 我問你的問題
@@ -514,7 +512,7 @@
 ## 2. 本週完成
 - [x] 討論 Must / Should / Nice to Have
 - [x] 完成完整新增／查詢／修改／刪除 User Flow
-- [x] 完成 `.env.example` 和 Secret 管理
+- [x] 完成 Secret 管理
 - [x] 完成重構後的回歸測試
 
 ## 3. 我問你的問題
@@ -604,4 +602,4 @@
 ## 5. Security Check
 - [x] 靜態檢查未發現寬鬆 CORS、前端私密憑證或 console/debugger
 - [x] 記錄 HTTPS Cookie、記憶體 Session、錯誤細節及預設 API docs 的風險
-- [x] 正式 HTTPS / Reverse Proxy、Git 歷史與公開 URL 尚未驗證
+- [x] 確認正式 HTTPS Cookie、Mixed Content、公開 URL 與完整 Git 歷史
