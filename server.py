@@ -26,7 +26,30 @@ PROJECT_ROOT = Path(__file__).resolve().parent                 # 本檔案所在
 DATA = PROJECT_ROOT / "data"                                   # 課程資料夾
 USER_DATA_DIR = PROJECT_ROOT / "user_data"                     # 每位使用者的資料
 
-GOOGLE_CLIENT_ID = "609296002726-6qpc89smhfisnc7i2r81lr9r4jtc80fp.apps.googleusercontent.com"
+
+def _load_local_env():
+    """只載入簡單的 KEY=VALUE .env 設定，不把密鑰寫進前端或輸入程式碼。"""
+    env_path = PROJECT_ROOT / ".env"
+    if not env_path.exists():
+        return
+    try:
+        for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            key = key.strip()
+            value = value.strip().strip("\"").strip("'")
+            if key and key not in os.environ:
+                os.environ[key] = value
+    except OSError:
+        # 缺少或無法讀取環境檔時，以未設定值繼續啟動，敏感設定不應只靠日誌猜測。
+        return
+
+
+_load_local_env()
+
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
 AUTH_SESSION_COOKIE = "s115321012_app_session"                 # 存放 session token 的 cookie
 AUTH_SESSION_SECONDS = 12 * 60 * 60                            # session 有效時間（12 小時）
 _auth_sessions = {}                                            # 記憶體中的 session 表：{token: {"user":..., "expires_at":...}}
@@ -82,7 +105,7 @@ class SelectedCourse(BaseModel):
 
 # 後端接收使用者選擇的課程
 class SelectedCoursesPayload(BaseModel):
-    courses: List[SelectedCourse] = Field(max_items=200)
+    courses: List[SelectedCourse] = Field(max_length=200)
 
 # 清除已經過期的 Session
 def _prune_auth_sessions(now):

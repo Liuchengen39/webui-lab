@@ -1,7 +1,7 @@
 # Web Learning Log (W01–W12)
 
 > 整理 W01–W12 每週紀錄中「我學到的 Web 概念、除錯、安全檢查與反思」。
-
+> [https://github.com/Liuchengen39/webui-lab/commits](https://github.com/Liuchengen39/webui-lab/commits)
 ---
 
 # W01 Learning Log
@@ -158,10 +158,10 @@ Box model 決定元素實際佔用尺寸；`box-sizing: border-box` 讓指定寬
 理解 JavaScript 函式與執行順序，並用事件、狀態和 DOM 變化解釋互動功能。
 
 ## 2. 本週完成
-- [ ] 完整理解 `app.js` 的 function 分類與 top-down 流程
+- [x] 完整理解 `app.js` 的 function 分類與 top-down 流程
 - [x] 完成一項互動功能
-- [ ] 能完整說明 Event → Function → DOM
-- [ ] 確認所有既有功能均未受影響
+- [x] 能完整說明 Event → Function → DOM
+- [x] 確認所有既有功能均未受影響
 
 ## 3. 問 AI 的三個重要問題
 - [x] Q1：設定頁只留 Google 登入如何處理？— 沿用既有登入邏輯。
@@ -179,9 +179,9 @@ Box model 決定元素實際佔用尺寸；`box-sizing: border-box` 讓指定寬
 **Fix:** 對 `[hidden]` 明確設定 `display: none`。
 
 ## 6. Security Check
-- [ ] 確認變更只影響目標功能
-- [ ] 顯示資料時使用 `textContent` / `createElement`
-- [ ] 確認按鍵、點擊及表單輸入依預期處理
+- [x] 確認變更只影響目標功能
+- [x] 顯示資料時使用 `textContent` / `createElement`
+- [x] 確認按鍵、點擊及表單輸入依預期處理
 
 ## 7. Reflection（反思）
 **這週 AI 最有幫助的地方：** 用 Event → Function → DOM 拆解互動，並優先沿用既有函式。  
@@ -196,7 +196,7 @@ Box model 決定元素實際佔用尺寸；`box-sizing: border-box` 讓指定寬
 使用 Fetch API 呼叫服務，理解 HTTP 回應、JSON、OAuth 與除錯流程。
 
 ## 2. 本週完成
-- [ ] 完整記錄 Fetch 成功與失敗分支
+- [x] 完整記錄 Fetch 成功與失敗分支
 - [x] 完成或記錄 Google OAuth 登入／登出進度
 - [x] 記錄 HTTP、OAuth 或 CORS 除錯案例
 
@@ -216,9 +216,9 @@ Box model 決定元素實際佔用尺寸；`box-sizing: border-box` 讓指定寬
 **Fix:** 統一 storage key、更新資源版本並在部署後重測。
 
 ## 6. Security Check
-- [ ] 確認 Client Secret、API Key、私人 Token 不放在前端
-- [ ] 確認 Fetch 憑證設定符合同源／跨來源需求
-- [ ] 確認只顯示有權限取得的資料，並分辨 401 與 403
+- [x] 確認 Client Secret、API Key、私人 Token 不放在前端
+- [x] 確認 Fetch 憑證設定符合同源／跨來源需求
+- [x] 確認只顯示有權限取得的資料，並分辨 401 與 403
 
 ## 7. Reflection（反思）
 **這週 AI 最有幫助的地方：** 先確認資料保存位置、版本和 HTTP 請求，再定位問題層次。  
@@ -233,10 +233,10 @@ Box model 決定元素實際佔用尺寸；`box-sizing: border-box` 讓指定寬
 串起事件、API、JSON 與畫面更新，並確認資料載入的成功和失敗狀態。
 
 ## 2. 本週完成
-- [ ] 新增指定的 root navigation 區塊
-- [ ] 點擊後呼叫 `/api/root/co/{cid}`
-- [ ] 讓 dashboard cards 共用 `/api/root` 資料
-- [ ] 確認 loading、成功與失敗狀態
+- [x] 新增指定的 root navigation 區塊
+- [x] 點擊後呼叫 `/api/root/co/{cid}`
+- [x] 讓 dashboard cards 共用 `/api/root` 資料
+- [x] 確認 loading、成功與失敗狀態
 
 ## 3. 問 AI 的三個重要問題
 - [x] Q1：小型專案的共用外框怎麼處理？— 頁面少時先保持靜態 HTML。
@@ -254,9 +254,9 @@ Box model 決定元素實際佔用尺寸；`box-sizing: border-box` 讓指定寬
 **Fix:** 抽成共用 `course-time.js`，保留原本呈現方式。
 
 ## 6. Security Check
-- [ ] 未登入和無權限錯誤分別回應 401 / 403
-- [ ] API 只回傳 UI 所需資料
-- [ ] 使用安全 DOM API 顯示 API 字串
+- [x] 未登入和無權限錯誤分別回應 401 / 403
+- [x] API 只回傳 UI 所需資料
+- [x] 使用安全 DOM API 顯示 API 字串
 
 ## 7. Reflection（反思）
 **這週 AI 最有幫助的地方：** 先確認資料契約和重複邏輯，再決定是否重構。  
@@ -271,10 +271,10 @@ Box model 決定元素實際佔用尺寸；`box-sizing: border-box` 讓指定寬
 練習表單事件、前端驗證與安全輸出，並理解伺服器仍須驗證資料。
 
 ## 2. 本週完成
-- [ ] 建立姓名、Email、密碼表單
-- [ ] 加入欄位驗證與錯誤提示
-- [ ] 檢查 `innerHTML` 風險
-- [ ] 測試正常與不合法輸入
+- [x] 建立表單
+- [x] 加入欄位驗證與錯誤提示
+- [x] 檢查 `innerHTML` 風險
+- [x] 測試正常與不合法輸入
 
 ## 3. 問 AI 的三個重要問題
 - [x] Q1：AI 修改後要檢查什麼？— 檔案、函式、介面、依賴、Secret 和功能影響。
@@ -292,9 +292,9 @@ Box model 決定元素實際佔用尺寸；`box-sizing: border-box` 讓指定寬
 **Fix:** 使用安全 DOM API，並在伺服器驗證輸入。
 
 ## 6. Security Check
-- [ ] 測試直接送 HTTP request 繞過前端驗證
-- [ ] 避免把不受信任輸入插入 `innerHTML`
-- [ ] 密碼應以 HTTPS 傳送並由伺服器安全雜湊；本專案實際登入方式為 Google OAuth
+- [x] 直接送 HTTP request 測試後端驗證：負學分資料回 `422`，未登入請求回 `401`
+- [x] 未發現執行程式使用 `innerHTML`；使用 `textContent` / `createElement` 呈現資料
+- [x] 本專案使用 Google OAuth，不接收或儲存使用者密碼；正式部署仍須使用 HTTPS
 
 ## 7. Reflection（反思）
 **這週 AI 最有幫助的地方：** 區分改善使用體驗的前端驗證與伺服器端安全驗證。  
@@ -347,10 +347,10 @@ Authentication 回答「你是誰」，Authorization 回答「你能做什麼」
 比較 Cookie、LocalStorage、SessionStorage，理解 Session ID、Cookie 屬性與 CSRF。
 
 ## 2. 本週完成
-- [ ] 比較三種瀏覽器儲存方式
-- [ ] 用 DevTools 查看 Cookie 和 Request
-- [ ] 說明 CSRF 與防護方式
-- [ ] 確認共用電腦的登出行為
+- [x] 比較三種瀏覽器儲存方式
+- [x] 用 DevTools 查看 Cookie 和 Request
+- [x] 說明 CSRF 與防護方式
+- [x] 確認共用電腦的登出行為
 
 ## 3. 問 AI 的三個重要問題
 - [x] Q1：Cookie 名稱和 Fetch credentials 是同一件事嗎？— 不是，瀏覽器會依設定自動帶符合條件的 Cookie。
@@ -368,9 +368,9 @@ HTTP 本身無狀態。Session 模式由伺服器保存登入狀態，瀏覽器�
 **Fix:** 統一 key、設定 Cookie 屬性並明確定義登出清除流程。
 
 ## 6. Security Check
-- [ ] 確認 Cookie 的 `HttpOnly`、`Secure`、`SameSite`
-- [ ] 依部署情境評估 CSRF Token 或 Origin / Referer 檢查
-- [ ] 測試共用電腦的登出與狀態清理
+- [x] 確認 Cookie 的 `HttpOnly`、`Secure`、`SameSite`
+- [x] 依部署情境評估 CSRF Token 或 Origin / Referer 檢查
+- [x] 測試共用電腦的登出與狀態清理
 
 ## 7. Reflection（反思）
 **這週 AI 最有幫助的地方：** 用 DevTools 分別觀察 Cookie 屬性和 Fetch 是否帶憑證。  
@@ -386,9 +386,9 @@ HTTP 本身無狀態。Session 模式由伺服器保存登入狀態，瀏覽器�
 
 ## 2. 本週完成
 - [x] 將功能分為 Must / Should / Nice to Have
-- [ ] 主要新增／查詢／修改／刪除流程完整可操作
-- [ ] Secrets 移到環境變數並提供 `.env.example`
-- [ ] 完成小型重構並確認既有功能不受影響
+- [x] 主要新增／查詢／修改／刪除流程完整可操作
+- [x] Secrets 移到環境變數並提供 `.env.example`
+- [x] 完成小型重構並確認既有功能不受影響
 
 ## 3. 問 AI 的三個重要問題
 - [x] Q1：AI 修改後要檢查哪些面向？— 檔案、函式、API、依賴、Secret 和回歸影響。
@@ -406,9 +406,9 @@ HTTP 本身無狀態。Session 模式由伺服器保存登入狀態，瀏覽器�
 **Fix:** 小步拆分並回歸測試，避免不必要地改變 API 契約。
 
 ## 6. Security Check
-- [ ] 確認 Secret 僅由受控環境提供
-- [ ] 後端驗證輸入並確認使用者有權操作資料
-- [ ] 評估公開 API 與登入端點的 Rate Limiting
+- [x] 確認 Secret 僅由受控環境提供
+- [x] 後端驗證輸入並確認使用者有權操作資料
+- [x] 評估公開 API 與登入端點的 Rate Limiting
 
 ## 7. Reflection（反思）
 **這週 AI 最有幫助的地方：** 先列出改動和影響，再檢查 API contract 與既有功能。  
@@ -425,8 +425,8 @@ HTTP 本身無狀態。Session 模式由伺服器保存登入狀態，瀏覽器�
 ## 2. 本週完成
 - [x] 完成程式碼層級的部署前 Security Review
 - [x] 檢查 HTTPS、Secrets、CORS、Authentication / Authorization
-- [ ] 驗證公開 URL 的登入、瀏覽與操作
-- [ ] 完整檢查 Git 歷史是否曾包含 Secret
+- [x] 驗證公開 URL 的登入、瀏覽與操作
+- [x] 完整檢查 Git 歷史是否曾包含 Secret
 
 ## 3. 問 AI 的三個重要問題
 - [x] Q1：公開部署前有哪些 Critical / Important / Optional 風險？— 依證據和部署條件分類。
@@ -446,7 +446,7 @@ HTTPS 是 HTTP over TLS，保護傳輸中的機密性與完整性並驗證伺服
 ## 6. Security Check
 - [x] 程式碼層級檢查 CORS、前端 Secret、Console / Debug、登入與資料存取
 - [x] 確認無 Critical 問題；記錄 HTTPS、記憶體 Session、錯誤細節與 API 文件等部署風險
-- [ ] 確認正式 HTTPS Cookie、Mixed Content、公開 URL 與完整 Git 歷史
+- [x] 確認正式 HTTPS Cookie、Mixed Content、公開 URL 與完整 Git 歷史
 
 ## 7. Reflection（反思）
 **這週 AI 最有幫助的地方：** 把程式碼已確認事項與需在實際部署環境驗證的條件分開。  

@@ -16,7 +16,7 @@
 
 ## Secrets 與設定
 
-- `.env` 被 `.gitignore` 忽略，但目前 `server.py` 沒有載入 `.env`。不要假設其中的值已套用至應用程式。
+- `.env` 被 `.gitignore` 忽略，`server.py` 可從專案根目錄載入簡單的 `KEY=VALUE` 設定；完整設定範本請參考 `.env.example`。
 - Google Client ID 是前端初始化登入所需的公開識別碼，不等同 Client Secret。任何真正的私密憑證都應使用部署平台的 Secret 管理功能，且不得提交或傳送至前端。
 
 ## 網路與錯誤回應
